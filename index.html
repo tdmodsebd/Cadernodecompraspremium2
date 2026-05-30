@@ -1,0 +1,516 @@
+ <!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caderno de Compras</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family: Arial, sans-serif;
+}
+
+body{
+    background: linear-gradient(135deg,#ffe6f0,#fff8dc);
+    min-height:100vh;
+    padding:20px;
+}
+
+.container{
+    max-width:1000px;
+    margin:auto;
+}
+
+h1{
+    text-align:center;
+    color:#d63384;
+    margin-bottom:20px;
+}
+
+.livro{
+    background:white;
+    border-radius:20px;
+    padding:25px;
+    box-shadow:0 10px 30px rgba(0,0,0,.15);
+}
+
+.topo{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:20px;
+}
+
+input,button{
+    padding:12px;
+    border-radius:10px;
+    border:none;
+}
+
+input{
+    border:1px solid #ddd;
+}
+
+#nomeLista{
+    flex:1;
+}
+
+button{
+    cursor:pointer;
+    font-weight:bold;
+}
+
+.btn{
+    background:#ff69b4;
+    color:white;
+}
+
+.btn:hover{
+    opacity:.9;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:15px;
+}
+
+th{
+    background:#ffb6c1;
+    color:#333;
+    padding:10px;
+}
+
+td{
+    padding:10px;
+    border-bottom:1px solid #eee;
+}
+
+.total{
+    margin-top:20px;
+    text-align:right;
+    font-size:24px;
+    font-weight:bold;
+    color:#d63384;
+}
+
+.form-produto{
+    display:grid;
+    grid-template-columns: 1fr 150px 120px;
+    gap:10px;
+    margin-bottom:15px;
+}
+
+.excluir{
+    background:#ff4d4d;
+    color:white;
+    padding:8px 12px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    font-weight:bold;
+}
+
+.excluir:hover{
+    opacity:.9;
+}
+
+.paginas{
+    margin-top:30px;
+}
+
+.paginas h2{
+    margin-bottom:10px;
+    color:#d63384;
+}
+
+.pagina{
+    background:#fff0f5;
+    padding:12px;
+    border-radius:10px;
+    margin-bottom:10px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+}
+
+.pagina-info{
+    font-weight:bold;
+}
+
+.acoes{
+    display:flex;
+    gap:8px;
+}
+
+.abrir{
+    background:#28a745;
+    color:white;
+    padding:8px 12px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+}
+
+.apagar{
+    background:#dc3545;
+    color:white;
+    padding:8px 12px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+}
+
+.editar-item{
+    background:#ffc107;
+    color:#333;
+    padding:8px 12px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    margin-right:5px;
+    font-weight:bold;
+}
+
+.editar-item:hover{
+    opacity:.9;
+}
+
+@media(max-width:700px){
+    .form-produto{
+        grid-template-columns:1fr;
+    }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<h1>📖 Caderno de Compras</h1>
+
+<div class="livro">
+
+<div class="topo">
+    <input type="text" id="nomeLista" placeholder="Nome da lista (Ex: Compras da Semana)">
+    <button class="btn" onclick="salvarPagina()">💾 Salvar Página</button>
+</div>
+
+<div class="form-produto">
+    <input type="text" id="produto" placeholder="Produto">
+    <input type="number" id="valor" placeholder="Valor" step="0.01">
+    <button class="btn" onclick="adicionarProduto()">➕ Adicionar</button>
+</div>
+
+<table>
+    <thead>
+        <tr>
+            <th>Produto</th>
+            <th>Valor</th>
+            <th>Ação</th>
+        </tr>
+    </thead>
+    <tbody id="listaProdutos"></tbody>
+</table>
+
+<div class="total">
+    Total: R$ <span id="total">0,00</span>
+</div>
+
+<div class="paginas">
+    <h2>📚 Páginas Salvas</h2>
+    <div id="paginasSalvas"></div>
+</div>
+
+</div>
+</div>
+
+<script>
+
+let itens = [];
+let editandoIndex = null; // Variável para controlar edição
+
+function adicionarProduto(){
+
+    const produto = document.getElementById("produto").value.trim();
+    const valor = parseFloat(document.getElementById("valor").value);
+
+    if(!produto || isNaN(valor)){
+        alert("Preencha produto e valor.");
+        return;
+    }
+    
+    // VALIDAÇÃO: não permitir valores negativos
+    if(valor < 0){
+        alert("Valor não pode ser negativo.");
+        return;
+    }
+
+    // Se estiver em modo de edição
+    if(editandoIndex !== null){
+        // Atualiza o item existente
+        itens[editandoIndex] = {
+            produto: produto,
+            valor: valor
+        };
+        editandoIndex = null; // Sai do modo edição
+        document.querySelector('.btn[onclick="adicionarProduto()"]').textContent = "➕ Adicionar";
+    } else {
+        // Adiciona novo item
+        itens.push({
+            produto,
+            valor
+        });
+    }
+
+    document.getElementById("produto").value="";
+    document.getElementById("valor").value="";
+
+    renderizar();
+}
+
+function renderizar(){
+
+    const tbody = document.getElementById("listaProdutos");
+    tbody.innerHTML="";
+
+    let total=0;
+
+    itens.forEach((item,index)=>{
+
+        total += item.valor;
+
+        tbody.innerHTML += `
+        <tr>
+            <td>${item.produto}</td>
+            <td>R$ ${item.valor.toFixed(2)}</td>
+            <td>
+                <button class="editar-item" onclick="editarItem(${index})">
+                    ✏️ Editar
+                </button>
+                <button class="excluir" onclick="excluirItem(${index})">
+                    🗑️ Excluir
+                </button>
+             </td>
+        </tr>
+        `;
+    });
+
+    document.getElementById("total").textContent =
+        total.toFixed(2).replace(".",",");
+}
+
+function editarItem(index){
+    const item = itens[index];
+    document.getElementById("produto").value = item.produto;
+    document.getElementById("valor").value = item.valor;
+    
+    // Muda o botão para indicar que estamos editando
+    const btnAdicionar = document.querySelector('.btn[onclick="adicionarProduto()"]');
+    btnAdicionar.textContent = "✏️ Atualizar";
+    
+    // Define o índice que está sendo editado
+    editandoIndex = index;
+    
+    // Rola a tela para o formulário
+    document.querySelector('.form-produto').scrollIntoView({ behavior: 'smooth' });
+}
+
+function excluirItem(index){
+    itens.splice(index,1);
+    renderizar();
+}
+
+function salvarPagina(){
+
+    const nome =
+    document.getElementById("nomeLista").value.trim();
+
+    if(!nome){
+        alert("Digite um nome para a página.");
+        return;
+    }
+
+    if(itens.length === 0){
+        alert("Adicione pelo menos um produto antes de salvar a página.");
+        return;
+    }
+
+    const paginas =
+    JSON.parse(localStorage.getItem("cadernoCompras") || "[]");
+
+    paginas.push({
+        nome,
+        itens: JSON.parse(JSON.stringify(itens)), // Cópia profunda dos itens
+        data:new Date().toLocaleDateString('pt-BR')
+    });
+
+    localStorage.setItem(
+        "cadernoCompras",
+        JSON.stringify(paginas)
+    );
+
+    carregarPaginas();
+
+    alert("Página salva com sucesso!");
+}
+
+function carregarPaginas(){
+
+    const paginas =
+    JSON.parse(localStorage.getItem("cadernoCompras") || "[]");
+
+    const area =
+    document.getElementById("paginasSalvas");
+
+    area.innerHTML="";
+
+    if(paginas.length === 0){
+        area.innerHTML = "<p style='text-align:center; color:#999;'>Nenhuma página salva ainda. Crie sua primeira lista!</p>";
+        return;
+    }
+
+    paginas.forEach((pagina,index)=>{
+
+        // Calcula total de itens e valor da página para exibir resumo
+        const totalPagina = pagina.itens.reduce((sum, item) => sum + item.valor, 0);
+        const qtdItens = pagina.itens.length;
+
+        area.innerHTML += `
+        <div class="pagina">
+            <div class="pagina-info">
+                📄 <strong>${pagina.nome}</strong>
+                <br>
+                <small>📅 ${pagina.data}</small>
+                <br>
+                <small>🛒 ${qtdItens} item(ns) | 💰 R$ ${totalPagina.toFixed(2)}</small>
+            </div>
+
+            <div class="acoes">
+                <button class="abrir"
+                    onclick="abrirPagina(${index})">
+                    📂 Abrir
+                </button>
+
+                <button class="apagar"
+                    onclick="apagarPagina(${index})">
+                    🗑️ Excluir
+                </button>
+            </div>
+        </div>
+        `;
+    });
+}
+
+function abrirPagina(index){
+
+    const paginas =
+    JSON.parse(localStorage.getItem("cadernoCompras") || "[]");
+
+    const pagina = paginas[index];
+
+    if(confirm(`Deseja abrir a página "${pagina.nome}"? A lista atual será substituída.`)){
+        document.getElementById("nomeLista").value =
+        pagina.nome;
+
+        itens = JSON.parse(JSON.stringify(pagina.itens)); // Cópia profunda
+
+        // Reset do modo edição se estiver ativo
+        if(editandoIndex !== null){
+            editandoIndex = null;
+            document.querySelector('.btn[onclick="adicionarProduto()"]').textContent = "➕ Adicionar";
+            document.getElementById("produto").value = "";
+            document.getElementById("valor").value = "";
+        }
+
+        renderizar();
+    }
+}
+
+function apagarPagina(index){
+
+    if(!confirm("Tem certeza que deseja apagar esta página?"))
+        return;
+
+    const paginas =
+    JSON.parse(localStorage.getItem("cadernoCompras") || "[]");
+
+    paginas.splice(index,1);
+
+    localStorage.setItem(
+        "cadernoCompras",
+        JSON.stringify(paginas)
+    );
+
+    carregarPaginas();
+}
+
+// Função para exportar lista atual em JSON
+function exportarLista() {
+    if(itens.length === 0){
+        alert("Não há itens na lista para exportar.");
+        return;
+    }
+    
+    const listaAtual = {
+        nome: document.getElementById("nomeLista").value.trim() || "Lista sem nome",
+        data: new Date().toLocaleDateString('pt-BR'),
+        itens: itens,
+        total: itens.reduce((sum, item) => sum + item.valor, 0)
+    };
+    
+    const dataStr = JSON.stringify(listaAtual, null, 2);
+    const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+    
+    const exportFileDefaultName = `lista_compras_${Date.now()}.json`;
+    
+    const linkElement = document.createElement('a');
+    linkElement.setAttribute('href', dataUri);
+    linkElement.setAttribute('download', exportFileDefaultName);
+    linkElement.click();
+    
+    alert("Lista exportada com sucesso!");
+}
+
+// Função para limpar a lista atual
+function limparListaAtual() {
+    if(confirm("Tem certeza que deseja limpar toda a lista atual?")){
+        itens = [];
+        editandoIndex = null;
+        document.getElementById("produto").value = "";
+        document.getElementById("valor").value = "";
+        document.querySelector('.btn[onclick="adicionarProduto()"]').textContent = "➕ Adicionar";
+        renderizar();
+    }
+}
+
+// Adicionar botões extras na interface
+function adicionarBotoesExtras() {
+    const containerTotal = document.querySelector('.total');
+    const botoesExtras = document.createElement('div');
+    botoesExtras.style.marginTop = '15px';
+    botoesExtras.style.display = 'flex';
+    botoesExtras.style.gap = '10px';
+    botoesExtras.style.justifyContent = 'flex-end';
+    botoesExtras.style.flexWrap = 'wrap';
+    
+    botoesExtras.innerHTML = `
+        <button class="btn" onclick="exportarLista()" style="background:#17a2b8;">📥 Exportar JSON</button>
+        <button class="btn" onclick="limparListaAtual()" style="background:#6c757d;">🗑️ Limpar Lista</button>
+    `;
+    
+    containerTotal.parentNode.insertBefore(botoesExtras, containerTotal.nextSibling);
+}
+
+// Carregar páginas ao iniciar e adicionar botões extras
+carregarPaginas();
+adicionarBotoesExtras();
+
+</script>
+
+</body>
+</html>
